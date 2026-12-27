@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Chess Academy 2.0</title>
+<meta name="claude:search" content="Skakapp på dansk, hvor man spiller mod en bot med valgfri styrke, løser skakpuzzles og tager korte lektioner. Den har lokal rating, partianalyse, XP og badges i et farverigt, mobilvenligt design. Chess trainer and chess puzzle game.">
+<style>
+:root{--bg:#f1f7e8;--c:#fff;--t:#14281b;--g:#3f9a0a;--y:#ffc800;--l:#eeeed2;--d:#769656}
+.dark{--bg:#0f1a13;--c:#1b2c21;--t:#ecf6e8}
+body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--t);padding:calc(8px + env(safe-area-inset-top)) 8px calc(90px + env(safe-area-inset-bottom))}
+main,header{max-width:460px;margin:auto}header{display:flex;justify-content:space-between;font-weight:800}
+h2{margin:4px 0 8px}.card{background:var(--c);border-radius:18px;padding:12px;margin:10px 0;box-shadow:0 3px 0 #0002}
+button,input,select,textarea{font:inherit;border:0;border-radius:12px;padding:9px 12px;box-sizing:border-box}
+input,select,textarea{border:2px solid #8886;max-width:100%}textarea{width:100%}
+button{background:var(--g);color:#fff;font-weight:700;box-shadow:0 3px 0 #0004;margin:3px;cursor:pointer}button:disabled{opacity:.4}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 8px #0002;z-index:5}
+nav button{flex:1;background:none;box-shadow:none;color:var(--t);font-size:12px;padding:6px 0}nav .on{background:#3f9a0a33}
+#bd{display:grid;grid-template-columns:repeat(8,1fr);touch-action:none;user-select:none;-webkit-user-select:none;font-size:min(9.4vw,44px)}
+.q{aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;background:var(--l);line-height:1;min-width:0}.dk{background:var(--d)}
+.last{box-shadow:inset 0 0 0 99px #ffc80070}.sel{box-shadow:inset 0 0 0 4px var(--y)}.ck{background:#e5484d}
+.dot:after{content:'';position:absolute;width:28%;height:28%;border-radius:50%;background:#0004}.dot.cap:after{width:84%;height:84%;background:none;border:4px solid #0005}
+.pc{position:relative;z-index:2;pointer-events:none}.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}.b{color:#1c1c1c}
+.co{position:absolute;left:2px;bottom:1px;font:9px system-ui;color:#222}
+.bar{height:12px;background:#8883;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--y);transition:width .5s}
+</style></head><body>
+<header><span>♞ Chess Academy</span><span id="top"></span></header><main id="m"></main><nav id="nv"></nav>
+<script id="E">
+const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const V={P:100,N:320,B:330,R:500,Q:900,K:0},Nd=[[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1],[-2,1],[-1,2]],Rd=[[1,0],[-1,0],[0,1],[0,-1]],Bd=[[1,1],[1,-1],[-1,1],[-1,-1]],Kd=Rd.concat(Bd);
+const nm=i=>'abcdefgh'[i&7]+(8-(i>>3)),sq=n=>(8-n[1])*8+n.charCodeAt(0)-97,uci=m=>nm(m.f)+nm(m.t)+(m.p||'').toLowerCase();
+function fen(x){const[p,t,c,e,h]=x.split(' '),b=[];for(const ch of p){if(ch=='/')continue;if(ch>0)for(let i=0;i<+ch;i++)b.push('');else b.push(ch)}return{b,w:t=='w',c:c||'-',e:e&&e!='-'?sq(e):-1,h:+h||0}}
+function att(b,i,w){const r=i>>3,f=i&7,at=(y,x)=>y>=0&&y<8&&x>=0&&x<8?b[y*8+x]:null,P=c=>w?c:c.toLowerCase(),pr=r+(w?1:-1);
+if(at(pr,f-1)==P('P')||at(pr,f+1)==P('P'))return true;
+for(const[y,x]of Nd)if(at(r+y,f+x)==P('N'))return true;
+for(const[y,x]of Kd){if(at(r+y,f+x)==P('K'))return true;let a=r+y,c=f+x;while(at(a,c)===''){a+=y;c+=x}const p=at(a,c);if(p==P('Q')||p==P(y&&x?'B':'R'))return true}return false}
+const chk=(s,w)=>att(s.b,s.b.indexOf(w?'K':'k'),!w);
+function gen(s){const o=[],b=s.b,w=s.w;for(let i=0;i<64;i++){const p=b[i];if(!p||(p<'a')!=w)continue;const r=i>>3,f=i&7,t=p.toUpperCase();
+const add=(to,x)=>{if(t=='P'&&(to<8||to>55))for(const q of'QRBN')o.push({f:i,t:to,p:w?q:q.toLowerCase()});else o.push({f:i,t:to,...x})};
+if(t=='P'){const d=w?-8:8,n=i+d;if(!b[n]){add(n);if(r==(w?6:1)&&!b[n+d])add(n+d,{dbl:1})}
+for(const x of[-1,1]){if(f+x<0||f+x>7)continue;const c=n+x;if(b[c]){if((b[c]<'a')!=w)add(c)}else if(c==s.e)add(c,{ep:c-d})}}
+else{for(const[y,x]of t=='N'?Nd:t=='B'?Bd:t=='R'?Rd:Kd){let a=r+y,c=f+x;while(a>=0&&a<8&&c>=0&&c<8){const j=a*8+c;if(b[j]&&(b[j]<'a')==w)break;add(j);if(b[j]||t=='N'||t=='K')break;a+=y;c+=x}}
+const h=w?56:0;if(t=='K'&&i==h+4&&!att(b,i,!w)){const R=w?'R':'r';
+if(s.c.includes(w?'K':'k')&&!b[h+5]&&!b[h+6]&&b[h+7]==R&&!att(b,h+5,!w))add(h+6,{rf:h+7,rt:h+5});
+if(s.c.includes(w?'Q':'q')&&!b[h+1]&&!b[h+2]&&!b[h+3]&&b[h]==R&&!att(b,h+3,!w))add(h+2,{rf:h,rt:h+3})}}}return o}
+function make(s,m){const b=s.b.slice(),p=b[m.f],cap=b[m.t]||m.ep!=null;b[m.t]=m.p||p;b[m.f]='';if(m.ep!=null)b[m.ep]='';if(m.rf!=null){b[m.rt]=b[m.rf];b[m.rf]=''}
+let c=s.c;for(const[k,a]of[['K',60],['K',63],['Q',60],['Q',56],['k',4],['k',7],['q',4],['q',0]])if(m.f==a||m.t==a)c=c.replace(k,'');
+return{b,w:!s.w,c:c||'-',e:m.dbl?(m.f+m.t)/2:-1,h:cap||p=='P'||p=='p'?0:s.h+1}}
+const legal=s=>gen(s).filter(m=>!chk(make(s,m),s.w));
+const key=s=>s.b.map(x=>x||'.').join('')+s.w+s.c+(s.e>=0&&legal(s).some(m=>m.ep!=null)?s.e:'');
+function status(s,keys=[]){if(!legal(s).length)return chk(s,s.w)?(s.w?'0-1':'1-0'):'Pat';if(s.h>=100)return'50-træksreglen';const k=key(s);if(keys.filter(x=>x==k).length>=3)return'Trækgentagelse';
+const r=s.b.filter(p=>p&&p!='K'&&p!='k');if(r.length==1&&'Nn'.includes(r[0])||r.every(p=>'Bb'.includes(p))&&new Set(s.b.flatMap((p,i)=>p=='B'||p=='b'?[(i+(i>>3))%2]:[])).size<2)return'Utilstrækkeligt materiale';return''}
+function ev(s){let v=0,np=0;const fl={};for(const p of s.b)if(p&&p!='P'&&p!='p')np+=V[p.toUpperCase()];
+for(let i=0;i<64;i++){const p=s.b[i];if(!p)continue;const w=p<'a',t=p.toUpperCase(),r=i>>3,f=i&7,a=w?7-r:r,c=7-Math.abs(r-3.5)-Math.abs(f-3.5);
+let x=V[t]+(t=='P'?a*a*2+(f>1&&f<6?c*3:0):t=='K'?(np>2600?(f<3||f>5?25:0)-a*20:c*8):t=='N'||t=='B'?c*7:c*2);
+if(t=='P'){if(fl[p+f])x-=15;fl[p+f]=1}v+=w?x:-x}return s.w?v:-v}
+const order=(s,l)=>{const k=m=>s.b[m.t]?10*V[s.b[m.t].toUpperCase()]-V[s.b[m.f].toUpperCase()]/10:m.p?800:0;return l.sort((a,b)=>k(b)-k(a))};
+let end=0;
+function qs(s,a,b,d){const v=ev(s);if(v>=b||d>4)return v;if(v>a)a=v;for(const m of order(s,gen(s).filter(m=>s.b[m.t]))){const n=make(s,m);if(chk(n,s.w))continue;const x=-qs(n,-b,-a,d+1);if(x>=b)return x;if(x>a)a=x}return a}
+function neg(s,d,a,b,ply){if(Date.now()>end)throw 0;if(s.h>=100)return 0;if(d<1&&(d<-2||!chk(s,s.w)))return qs(s,a,b,0);let any=0;
+for(const m of order(s,gen(s))){const n=make(s,m);if(chk(n,s.w))continue;any=1;const x=-neg(n,d-1,-b,-a,ply+1);if(x>a){a=x;if(a>=b)break}}return any?a:chk(s,s.w)?ply-99999:0}
+function root(s,md,ms,full){end=Date.now()+ms;let l=order(s,legal(s)).map(m=>({m,v:0}));try{for(let d=1;d<=md;d++){const r=[];let a=-1e6;for(const{m}of l){const v=-neg(make(s,m),d-1,-1e6,full?1e6:-a,1);r.push({m,v});if(v>a)a=v}l=r.sort((x,y)=>y.v-x.v)}}catch(e){if(e!==0)throw e}return l}
+function pick(s,elo){const all=legal(s);if(Math.random()<(900-elo)/1200)return all[Math.random()*all.length|0];
+const l=root(s,elo<500?1:elo<900?2:elo<1400?3:elo<1800?4:8,elo<1800?1800:2000,elo<1600),z=Math.max(0,(1600-elo)/5);
+return l.map(x=>({m:x.m,v:x.v+(Math.random()-.5)*2*z})).sort((a,b)=>b.v-a.v)[0].m}
+const NAME={p:'bonde',n:'springer',b:'løber',r:'tårn',q:'dronning'};
+function analyse(ms,me){let s=fen(START);const out=[];ms.forEach((m,i)=>{const n=make(s,m);if(s.w==me){const l=root(s,2,900,1),b=l[0],p=l.find(x=>uci(x.m)==uci(m)),loss=Math.round(b.v-p.v),c=loss<=40?0:loss<=100?1:loss<=250?2:3;let why='';
+if(c){const y=root(n,1,300)[0],hit=y&&n.b[y.m.t];why=b.v>90000?'Du overså en tvungen mat. Se altid på alle skakker først.':hit?`Modstanderen kan svare ${uci(y.m)} og slå din ${NAME[hit.toLowerCase()]}. Spørg før hvert træk: Hvad kan modstanderen slå?`:s.b[b.m.t]?`Du kunne have slået en ${NAME[s.b[b.m.t].toLowerCase()]}. Se alle slag, før du trækker.`:'Det bedste træk giver bedre aktivitet, centrumkontrol eller kongesikkerhed. Find din dårligst placerede brik.'}
+out.push({i,c,loss,mv:uci(m),best:uci(b.m),why})}s=n});return out}
+function mates(s,m,n){const t=make(s,m),r=legal(t);if(!r.length)return chk(t,t.w);return n>1&&r.every(y=>{const u=make(t,y);return legal(u).some(z=>mates(u,z,n-1))})}
+function puzzle(n,extra){let a=n*7919+extra.charCodeAt(0);const R=k=>(a=a*48271%2147483647)%k;for(;;){const b=Array(64).fill(''),put=(p,i)=>b[i]?0:(b[i]=p,1),e=R(8),E=[e,56+e,e*8,e*8+7][R(4)];
+if(!(put('k',E)&&put('K',R(64))&&put(extra[0],R(64))&&put(extra[1],R(64))&&put('p',8+R(48))))continue;const s={b,w:true,c:'-',e:-1,h:0};if(chk(s,false)||chk(s,true))continue;
+if(legal(s).filter(m=>mates(s,m,1)).length==1)return fill(s,R)}}
+function fill(s,R,ok=x=>legal(x).filter(m=>mates(x,m,1)).length==1){for(let t=0,n=9;t<70&&n;t++){const p='PPPpppNBnbRr'[R(12)],i=R(64);if(s.b[i]||'Pp'.includes(p)&&(i<8||i>55))continue;s.b[i]=p;if(!chk(s,true)&&!chk(s,false)&&ok(s))n--;else s.b[i]=''}return s}
+function force(s,m,n){const t=make(s,m);if(!chk(t,t.w)||chk(t,s.w))return false;const r=legal(t);return !r.length||n>1&&r.every(y=>forced(make(t,y),n-1))}
+const forced=(s,n)=>gen(s).some(m=>force(s,m,n)),GC={};
+function gmate(seed,n){const id=seed+'/'+n;if(GC[id])return GC[id];let a=(seed*7919+n*104729)%2147483646+1;const R=k=>(a=a*48271%2147483647)%k;R(2);R(2);for(;;){const b=Array(64).fill(''),put=(p,i)=>{if(!b[i]&&!('Pp'.includes(p)&&(i<8||i>55)))b[i]=p},e=R(8),E=[e,e,56+e,e*8,e*8+7][R(5)];b[E]='k';put('K',R(64));if(!b.includes('K'))continue;for(let i=2+R(2);i--;)put('QRRBNNBP'[R(8)],R(64));for(let i=0;i<6;i++){const j=E+[-9,-8,-7,-1,1,7,8,9,16,-16][R(10)];if(j>=0&&j<64&&Math.abs((j&7)-(E&7))<3)put('pppprbn'[R(7)],j)}for(let i=0;i<4;i++)put('PPPppp'[R(6)],R(64));const s={b,w:true,c:'-',e:-1,h:0};if(chk(s,true)||chk(s,false)||n>1&&forced(s,n-1)||!forced(s,n))continue;return GC[id]=s}}
+function dress(x,sol){const s=fen(x);if(s.b.filter(Boolean).length>10)return s;const mate=sol=='#',k=legal(s).find(m=>mate?mates(s,m,1):uci(m)==sol),F=[k.f,k.t].concat(s.b.flatMap((p,i)=>p&&p!='P'&&p!='p'?[i]:[])).map(i=>i&7),lo=Math.min(...F),hi=Math.max(...F);for(let f=0;f<8;f++){if(!mate&&f>=lo&&f<=hi)continue;for(const[i,p]of[[48+f,'P'],[8+f,'p']]){if(s.b[i])continue;s.b[i]=p;if(chk(s,true)||chk(s,false)||!legal(s).some(m=>uci(m)==uci(k))||mate&&!mates(s,k,1))s.b[i]=''}}return s}
+const TASKS=[
+['Grundregler','Ryk i centrum',START,'e2e4','Ryk kongebonden to felter.','Bonden tager plads i centrum og åbner for løber og dronning.'],
+['Rokade','Kort rokade','4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1','e1g1','Flyt kongen to felter mod tårnet.','Kongen kommer i sikkerhed, og tårnet aktiveres.'],
+['En passant','Slå i forbifarten','4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1','e5d6','Sort har lige rykket d7-d5.','Din bonde må slå, som om sorts bonde kun var rykket ét felt.'],
+['Forvandling','Ny dronning','8/P7/8/8/8/6k1/8/6K1 w - - 0 1','a7a8q','Ryk a-bonden og vælg dronning.','På sidste række forvandles bonden.'],
+['Baglinjemat','Mat på baglinjen','6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1','#','Sorts bønder spærrer kongen inde.','Tårnet giver skak på 8. række, og kongen kan ikke flygte.'],
+['Dronningmat','Kongen hjælper','7k/8/5K2/8/8/8/6Q1/8 w - - 0 1','#','Sæt dronningen tæt på kongen, dækket af din egen konge.','Dronningen tager alle flugtfelter.'],
+['Tårnmat','Kongerne over for hinanden','7k/8/6K1/8/8/8/8/R7 w - - 0 1','#','Giv skak på sidste række.','Din konge dækker g7 og h7, tårnet dækker rækken.'],
+['Kvælermat','Springeren kvæler','6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1','#','Sorts egne brikker står i vejen.','Springeren springer til f7, og kongen er kvalt.'],
+['Springergaffel','Kongelig gaffel','r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1','d5c7','Find et felt, der rammer både konge og tårn.','Kongen må flytte, og bagefter slår du tårnet.'],
+['Bondegaffel','Bonden angriber to','4k3/8/2n1b3/8/2PP4/8/8/4K3 w - - 0 1','d4d5','Ryk en bonde mellem springer og løber.','d5 er dækket og angriber to brikker.'],
+['Binding','Lås springeren','4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1','f1b5','Stil løberen på linje med springer og konge.','Springeren må ikke flytte, da kongen så står i skak.'],
+['Spidning','Gennem kongen','4q3/8/8/4k3/8/8/8/R5K1 w - - 0 1','a1e1','Giv skak på e-linjen.','Kongen må vige, og dronningen bagved falder.'],
+['Afdækkerangreb','Afdækket angreb','4q1k1/8/8/8/4B3/8/8/4R1K1 w - - 0 1','e4h7','Flyt løberen med skak.','Skakken giver tårnet tid til at slå dronningen.'],
+['Opposition','Tag oppositionen','8/4k3/8/8/4K3/8/4P3/8 w - - 0 1','e4e5','Stil kongen over for sorts med ét felt imellem.','Sort må vige, og din konge trænger frem.'],
+['Italiensk','Italiensk åbning','r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3','f1c4','Løberen skal sigte mod f7.','Lc4 udvikler og presser sorts svageste felt.'],
+['Spansk','Spansk åbning','r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3','f1b5','Angrib forsvareren af e5.','Lb5 lægger pres på springeren.'],
+['London','London-systemet','rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2','c1f4','Få den mørke løber ud før e3.','Løberen står aktivt uden for bondekæden.'],
+['Siciliansk','Siciliansk forsvar','rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1','c7c5','Sort angriber d4 fra siden.','c5 kæmper om centrum asymmetrisk.']];
+function perft(s,d){return d?legal(s).reduce((n,m)=>n+perft(make(s,m),d-1),0):1}
+function selftest(){const s=fen(START),L=x=>legal(fen(x)).map(uci);return[['Perft 1',perft(s,1)==20],['Perft 2',perft(s,2)==400],['Perft 3',perft(s,3)==8902],
+['Rokade',L(TASKS[1][2]).includes('e1g1')],['En passant',L(TASKS[2][2]).includes('e5d6')],['Forvandling',L(TASKS[3][2]).includes('a7a8q')],
+['Skakmat',status(fen('R6k/8/6K1/8/8/8/8/8 b - - 0 1'))=='1-0'],['Pat',status(fen('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'))=='Pat'],
+['Ingen træk ind i skak',!L('4k3/8/8/8/8/8/r7/4K3 w - - 0 1').includes('e1e2')],['Bot spiller sort',!!pick(make(s,legal(s)[0]),800)],
+['Lektionsløsninger',TASKS.every(t=>{const p=fen(t[2]);return legal(p).some(m=>t[3]=='#'?mates(p,m,1):uci(m)==t[3])})]]}
+</script>
+<script>
+const $=i=>document.getElementById(i),GL={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'},DEF={r:400,pr:400,xp:0,dxp:0,day:'',streak:0,last:'',hist:[400],w:0,d:0,l:0,delta:0,done:{},fails:{},pz:0,pn:0,g:null,dark:0,col:0,anim:1,dots:1,pts:1,lv:0,elo:400,mateW:0};
+let S=structuredClone(DEF),tab='home',V_=null,job=0,W=null,note='';
+try{Object.assign(S,JSON.parse(localStorage.ca2||'{}'))}catch(e){note='Gemte data kunne ikke læses.'}
+const save=()=>{try{localStorage.ca2=JSON.stringify(S)}catch(e){note='Kunne ikke gemme på denne enhed.'}};
+const day=o=>new Date(Date.now()-(o||0)).toDateString(),streak=()=>S.last==day()||S.last==day(864e5)?S.streak:0;
+function xp(n){const d=day();if(S.day!=d){S.day=d;S.dxp=0}S.xp+=n;S.dxp+=n;if(S.last!=d){S.streak=streak()+1;S.last=d}save();head()}
+const head=()=>$('top').textContent=`🔥${streak()}  ⭐${S.xp} XP`;
+const btn=(t,f,x='')=>`<button onclick="${f}" ${x}>${t}</button>`,card=h=>`<div class="card">${h}</div>`;
+function theme(){document.body.className=S.dark?'dark':'';const c=[['#eeeed2','#769656'],['#f0d9b5','#b58863'],['#dee3e6','#5f87a6']][S.col];['--l','--d'].forEach((k,i)=>document.documentElement.style.setProperty(k,c[i]))}
+/* bræt */
+function draw(){const el=$('bd');if(!el||!V_)return;const{s,flip,sel,last}=V_,mv=sel!=null?legal(s).filter(m=>m.f==sel):[];let h='';
+for(let k=0;k<64;k++){const i=flip?63-k:k,p=s.b[i],t=mv.find(m=>m.t==i);let c='q'+(((i>>3)+i)%2?' dk':'');
+if(last&&(last.f==i||last.t==i))c+=' last';if(sel==i)c+=' sel';if(p&&p.toLowerCase()=='k'&&chk(s,p=='K'))c+=' ck';if(t&&S.dots)c+=' dot'+(p||t.ep!=null?' cap':'');
+h+=`<div class="${c}" data-i="${i}">${p?`<span class="pc ${p<'a'?'w':'b'}">${GL[p.toLowerCase()]}\uFE0E</span>`:''}${k%8==0||k>55?`<span class="co">${k>55?nm(i)[0]:''}${k%8==0?nm(i)[1]:''}</span>`:''}</div>`}el.innerHTML=h}
+function slide(m){if(!S.anim)return;const go=(f,t)=>{const a=document.querySelector(`[data-i="${f}"]`),z=document.querySelector(`[data-i="${t}"]`),p=z&&z.querySelector('.pc');if(!p||!p.animate)return;const x=a.getBoundingClientRect(),y=z.getBoundingClientRect();p.animate([{transform:`translate(${x.left-y.left}px,${x.top-y.top}px)`},{transform:'none'}],{duration:280,easing:'ease-in-out'})};go(m.f,m.t);if(m.rf!=null)go(m.rf,m.rt)}
+function attempt(f,t,drag){const l=legal(V_.s).filter(m=>m.f==f&&m.t==t);if(!l.length)return;V_.sel=null;const run=m=>{V_.cb(m);if(!drag)slide(m)};
+if(l.length>1){$('pro').innerHTML='Forvandl til: '+l.map((m,i)=>`<button data-p="${i}">${GL[m.p.toLowerCase()]}</button>`).join('');$('pro').onclick=e=>{const i=e.target.dataset.p;if(i!=null){$('pro').innerHTML='';run(l[i])}};draw()}else run(l[0])}
+let from=null;
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('[data-i]');if(!c||!V_||V_.lock())return;const i=+c.dataset.i,p=V_.s.b[i];
+if(p&&(p<'a')==V_.s.w){V_.sel=i;from=i;draw()}else if(V_.sel!=null)attempt(V_.sel,i)});
+document.addEventListener('pointerup',e=>{const c=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-i]');if(from!=null&&c&&+c.dataset.i!=from&&!V_.lock())attempt(from,+c.dataset.i,1);from=null});
+/* parti */
+const states=()=>S.g.m.reduce((a,m)=>(a.push(make(a[a.length-1],m)),a),[fen(START)]);
+function worker(){if(W)return W;try{W=new Worker(URL.createObjectURL(new Blob([$('E').textContent+';onmessage=e=>{const d=e.data;postMessage({id:d.id,r:d.ms?analyse(d.ms,d.me):pick(d.s,d.elo)})}'])))}catch(e){W=null}return W}
+function ask(msg,cb){const id=++job,local=()=>setTimeout(()=>{if(id==job)cb(msg.ms?analyse(msg.ms,msg.me):pick(msg.s,msg.elo))},50),w=worker();if(!w)return local();w.onmessage=e=>{if(e.data.id==job)cb(e.data.r)};w.onerror=()=>{W=null;local()};w.postMessage({...msg,id})}
+function stop(){job++;W&&W.terminate();W=null}
+let busy=0;
+function bot(){const g=S.g,s=states().pop();if(!g||g.over||s.w==g.me||busy)return;busy=1;const t=Date.now(),wait=1000+Math.random()*900;status_();
+ask({s,elo:g.elo},m=>setTimeout(()=>{if(S.g!=g||g.over)return;busy=0;move(m);slide(m)},Math.max(0,wait-(Date.now()-t))))}
+function move(m){S.g.m.push(m);const a=states(),r=status(a[a.length-1],a.map(key));if(r){const white=r=='1-0'?1:r=='0-1'?0:.5;finish(S.g.me?white:1-white,r.includes('-')&&r.length==3?'Skakmat':'Remis: '+r)}else{save();if(tab=='play')show()}if(!r)bot()}
+function finish(res,why){const g=S.g;if(g.over)return;stop();busy=0;g.over=(res==1?'Du vandt. ':res?'':'Du tabte. ')+why;
+if(g.rated){const E=1/(1+10**((g.elo-S.r)/400)),n=Math.max(100,Math.round(S.r+32*(res-E)));S.delta=n-S.r;S.r=n;S.hist.push(n);res==1?S.w++:res?S.d++:S.l++;g.over+=` Rating ${S.delta>=0?'+':''}${S.delta}.`;if(res==1&&g.elo>=1000)S.mateW=1}
+xp(res==1?30:res?20:10);if(tab=='play')show()}
+function newGame(){const c=$('col').value,elo=Math.min(2000,Math.max(100,+$('elo').value||400));stop();busy=0;S.elo=elo;S.g={me:c=='r'?Math.random()<.5:c=='w',elo,rated:+$('rt').value,m:[],over:'',flip:0};save();show();bot()}
+function status_(){const e=$('st');if(e)e.textContent=S.g.over||(busy?'Modstanderen tænker...':'Din tur')}
+function resign(b){if(b.dataset.x)finish(0,'Du opgav.');else{b.dataset.x=1;b.textContent='Tryk igen for at opgive'}}
+function draw_(){const s=states().pop(),v=ev(s)*(s.w==S.g.me?-1:1);if(S.g.m.length>30&&v<50)finish(.5,'Remis aftalt.');else $('st').textContent='Modstanderen afslår remis.'}
+function undo(){stop();busy=0;const g=S.g;g.over='';do g.m.pop();while(g.m.length&&states().pop().w!=g.me);save();show();bot()}
+function analyseNow(){$('an').innerHTML=card('Analyserer partiet... det kan tage op til et minut.');const g=S.g;ask({ms:g.m,me:g.me},r=>{const e=$('an');if(!e||S.g!=g)return;const N=['✅ Godt','🟡 Upræcist','🟠 Fejl','🔴 Blunder'],n=[0,0,0,0];r.forEach(x=>n[x.c]++);
+const bad=r.filter(x=>x.c>1),open=bad.filter(x=>x.i<20).length;
+e.innerHTML=card(`<b>Samlet</b><br>${N.map((t,i)=>t+': '+n[i]).join('<br>')}<br>Fejl i åbningen: ${open}, senere: ${bad.length-open}.<br><b>Træn næste gang:</b> ${open>bad.length-open?'åbninger og brikudvikling':bad.length?'taktik og hængende brikker':'sværere modstandere'}`)+r.map(x=>card(`${(x.i>>1)+1}. ${x.mv} ${N[x.c]}${x.c?`<br>Bedst: <b>${x.best}</b> (ca. ${x.loss>9000?'mat':(x.loss/100).toFixed(1)+' bønder'} bedre)<br>${x.why}`:''}`)).join('')})}
+/* opgaver */
+let T=null;
+function task(kind,n){stop();busy=0;let t;if(kind=='l'){const x=TASKS[n];t={s:dress(x[2],x[3]),title:x[1],cat:x[0],sol:x[3],hint:x[4],why:x[5],n:1}}
+else{const N=kind=='m'?lvN(n):'234'.includes(kind)?+kind:1,s=kind=='m'||N>1?gmate(kind=='m'?n:n+1000,N):puzzle(n+1,kind);t={s,title:kind=='m'?`${n+1}. ${lvName(n)}`:`Mat i ${N}, nr. ${n+1}`,cat:'Mat i '+N,sol:'#',hint:'Se på alle træk, der giver skak.',why:'Kongen har ingen lovlige træk.',n:N,xp:N*15}}
+T={...t,kind,i:n,start:t.s,msg:'',ok:0};show()}
+function solve(m){const ok=T.sol=='#'?(T.kind=='l'?mates:force)(T.s,m,T.n):uci(m)==T.sol;if(!ok){T.msg='❌ Ikke helt. Prøv igen.';S.fails[T.cat]=(S.fails[T.cat]||0)+1;if(T.kind!='l')S.pr=Math.max(100,S.pr-5);save();show();return}
+T.s=make(T.s,m);V_.s=T.s;const l=legal(T.s);if(T.n>1&&l.length){T.n--;T.msg='Godt! Sort svarer...';V_.last=m;const t=T;show(m);setTimeout(()=>{if(T!=t)return;const y=l.find(y=>T.n<2||!forced(make(T.s,y),T.n-1))||l[0];T.s=make(T.s,y);T.msg=T.n>1?'Giv skak igen.':'Sæt mat nu.';if(tab=='learn'||tab=='puz'){show(y);slide(y)}},1100);return}
+T.ok=1;T.msg='✅ Rigtigt! '+T.why;const id=T.kind+T.i;if(T.kind=='m')S.lv=Math.max(S.lv,T.i+1);if(!S.done[id]){S.done[id]=1;if(T.kind!='l'){S.pn++;S.pr+=8}xp(T.xp||15)}save();show(m)}
+const lvN=L=>L<20?1+(L/5|0):2+L%3,lvName=L=>['Den skjulte','Den snedige','Den modige','Den stille','Den kongelige','Den lumske','Den vilde'][L*3%7]+' '+['fælde','jagt','storm','snare','duel','plan'][L%6];
+const load=(k,n)=>{$('m').innerHTML=card('Laver en opgave...');setTimeout(()=>task(k,n),60)};
+function path(){let h='<h2>Mat-stien</h2>';for(let L=Math.max(0,S.lv-2);L<S.lv+4;L++)h+=`<div style="margin-left:${[0,18,36,18][L%4]}%">`+btn(`${L<S.lv?'✅':L==S.lv?'▶️':'🔒'} ${L+1}. ${lvName(L)}<br><small>Mat i ${lvN(L)}, +${lvN(L)*15} XP</small>`,`load('m',${L})`,(L>S.lv?'disabled ':'')+'style="width:64%;border-radius:30px"')+'</div>';return card(h)+'<h2>Lektioner</h2>'}
+/* sider */
+const stat=(a,b)=>`<div><b style="font-size:22px">${b}</b><br><small>${a}</small></div>`,grid=h=>`<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center">${h}</div>`;
+const done=p=>Object.keys(S.done).filter(k=>p=='l'?k[0]=='l':k[0]!='l').length;
+let free=0;
+function show(last){head();theme();$('nv').innerHTML=[['home','🏠','Forside'],['play','♟️','Spil'],['learn','📚','Lær'],['puz','🧩','Puzzles'],['prof','👤','Profil']].map(x=>btn(x[1]+'<br>'+x[2],`go('${x[0]}')`,tab==x[0]?'class="on"':'')).join('');
+const m=$('m'),g=S.g;V_=null;let h=note?card(note):'';
+const board='<div id="bd"></div><div id="pro"></div>';
+if(tab=='home'){const weak=Object.entries(S.fails).sort((a,b)=>b[1]-a[1])[0],d=S.day==day()?S.dxp:0,n=S.w+S.d+S.l;
+h+=card(grid(stat('Rating',S.r+(n<10?'?':''))+stat('Seneste',(S.delta>0?'+':'')+S.delta)+stat('Partier',n)+stat('Sejre',S.w)+stat('Remis',S.d)+stat('Nederlag',S.l)+stat('Puzzle-rating',S.pr)+stat('Lektioner',done('l')+'/'+TASKS.length)+stat('Streak',streak()))+'<small>Lokal, estimeret rating. Ikke en FIDE-rating. ? betyder foreløbig.</small>')
++card(`<b>Dagens mål: ${Math.min(d,50)}/50 XP</b><div class="bar"><i style="width:${Math.min(100,d*2)}%"></i></div>Niveau ${1+(S.xp/100|0)}<div class="bar"><i style="width:${S.xp%100}%"></i></div>`)
++card(`<b>Din træner</b><br>${weak?'Øv '+weak[0]+': du har lavet flest fejl her.':'Løs et par opgaver, så finder jeg dine svage områder.'}<br>`+btn(weak&&weak[0].startsWith('Mat i')?'Til puzzles':'Til lektioner',`go('${weak&&weak[0].startsWith('Mat i')?'puz':'learn'}')`)+btn('Spil et parti',"go('play')"))}
+if(tab=='play'){if(g){const a=states(),s=a[a.length-1];const count=c=>s.b.filter(p=>p==c).length;let mat=0,cap=['',''];for(const k in GL)if(k!='k'){const U=k.toUpperCase(),init={p:8,q:1}[k]||2;mat+=(count(U)-count(k))*{p:1,n:3,b:3,r:5,q:9}[k];cap[0]+=GL[k].repeat(Math.max(0,init-count(k)));cap[1]+=GL[k].repeat(Math.max(0,init-count(U)))}
+h+=`<p>Bot ${g.elo} (estimeret), ${g.rated?'ratet':'træning'} <b id="st"></b></p>`;const bw=!(g.flip^!g.me),bar=w=>S.pts?`<div style="min-height:26px;font-size:18px">${w==g.me?'Dig':'Bot'}: ${cap[w?0:1]} <b>${(w?mat:-mat)>0?'+'+(w?mat:-mat):''}</b></div>`:'';h+=bar(!bw)+board+bar(bw)
++(g.over?btn('Analyser parti','analyseNow()')+btn('Nyt parti','S.g=null;save();show()'):btn('Opgiv','resign(this)')+btn('Tilbyd remis','draw_()'))+(g.rated?'':btn('Fortryd','undo()',g.m.length?'':'disabled'))+btn('Vend bræt','S.g.flip^=1;save();show()')
++card(g.m.map((x,i)=>(i%2?'':`<b>${i/2+1}.</b> `)+uci(x)).join(' ')||'Ingen træk endnu')+'<div id="an"></div>';
+V_={s,flip:g.flip^!g.me,sel:null,last:g.m[g.m.length-1],cb:move,lock:()=>g.over||s.w!=g.me}}
+else h+=card(`<h2>Nyt parti</h2>Botstyrke (estimeret ELO)<br><input id="rg" type="range" min="100" max="2000" step="50" value="${S.elo}" oninput="elo.value=this.value" style="width:100%"><input id="elo" type="number" min="100" max="2000" value="${S.elo}" oninput="rg.value=this.value"><br>${[200,400,600,800,1000,1200,1500,1800,2000].map(e=>btn(e,`elo.value=rg.value=${e}`)).join('')}<br><select id="col"><option value="w">Hvid</option><option value="b">Sort</option><option value="r">Tilfældig</option></select> <select id="rt"><option value="1">Ratet</option><option value="0">Træning</option></select><br>`+btn('Start parti','newGame()'))}
+if(tab=='learn'||tab=='puz'){if(T&&(tab=='learn')==(T.kind=='l'||T.kind=='m')){h+=card(`<h2>${T.title}</h2>${T.s.w?'Hvid':'Sort'} trækker. ${T.sol=='#'?'Sæt mat i '+T.n+(T.n>1?'. Giv skak i hvert træk.':'.'):'Lektion: '+T.cat+'. '+T.hint}`)+board+card(T.msg||'Flyt en brik.')+btn('Hint','T.msg=T.hint;show()')+btn('Prøv igen',`task('${T.kind}',${T.i})`)+(T.kind!='l'||T.i<TASKS.length-1?btn('Næste',`task('${T.kind}',${T.i+1})`,T.ok?'':'disabled'):'')+btn('Tilbage','T=null;show()');
+V_={s:T.s,flip:!T.start.w,sel:null,last,cb:solve,lock:()=>T.ok||T.s.w!=T.start.w}}
+else if(tab=='learn'){const next=TASKS.findIndex((x,i)=>!S.done['l'+i]);h+=path()+btn(free?'Vis læringssti':'Fri læring','free^=1;show()')+TASKS.map((x,i)=>card(`${S.done['l'+i]?'✅':''} <b>${x[1]}</b><br><small>${x[0]}</small><br>`+btn('Start',`task('l',${i})`,free||next<0||i<=next?'':'disabled'))).join('')}
+else h+=card(`<h2>Puzzles</h2>Rating ${S.pr}. Løst: ${done('p')}<br>`+[['QN','Mat i ét: dame'],['RB','Mat i ét: tårn og løber'],['RN','Mat i ét: tårn og springer']].map(x=>btn(x[1],`task('${x[0]}',Math.random()*67|0)`)).join('')+[2,3,4].map(N=>btn('Mat i '+N,`load('${N}',Math.random()*999|0)`)).join(''))}
+if(tab=='prof'){const a=S.hist.slice(-30),lo=Math.min(...a)-20,hi=Math.max(...a)+20,n=S.w+S.d+S.l;
+h+=card(`<b>Rating over tid</b><svg viewBox="0 0 300 100" style="width:100%"><polyline fill="none" stroke="#3f9a0a" stroke-width="3" points="${(a.length<2?[a[0],a[0]]:a).map((v,i,l)=>i*300/(l.length-1)+','+(100-(v-lo)/(hi-lo)*100)).join(' ')}"/></svg>Sejrsprocent: ${n?Math.round(S.w/n*100):0}%`)
++card('<b>Badges</b><br>'+[['Første sejr',S.w],['10 lektioner',done('l')>=10],['50 puzzles',S.pn>=50],['7 dages streak',streak()>=7],['Sejr over 1000-bot',S.mateW]].map(b=>(b[1]?'🏆 ':'🔒 ')+b[0]).join('<br>'))
++card('<b>Indstillinger</b><br>'+btn(S.dark?'Lyst tema':'Mørkt tema','S.dark^=1;save();show()')+btn('Skift brætfarve','S.col=(S.col+1)%3;save();show()')+btn('Animationer: '+(S.anim?'til':'fra'),'S.anim^=1;save();show()')+btn('Lovlige træk: '+(S.dots?'vises':'skjult'),'S.dots^=1;save();show()')+btn('Materialepoint: '+(S.pts?'til':'fra'),'S.pts^=1;save();show()')+btn('Nulstil data','wipe(this)')+btn('Kør selvtest',"test.textContent='Tester...';setTimeout(()=>test.innerHTML=selftest().map(t=>(t[1]?'✅ ':'❌ ')+t[0]).join('<br>'),50)")+'<div id="test"></div>')}
+m.innerHTML=h;draw();if(tab=='play'&&g)status_()}
+function go(t){tab=t;T=null;show();scrollTo(0,0)}
+
+function wipe(b){if(!b.dataset.x){b.dataset.x=1;b.textContent='Tryk igen: slet alt';return}stop();busy=0;S=structuredClone(DEF);save();show()}
+show();if(S.g)bot();
+</script></body></html>
