@@ -19,6 +19,7 @@ nav button{flex:1;background:none;box-shadow:none;color:var(--t);font-size:12px;
 .pc{position:relative;z-index:2;pointer-events:none}.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}.b{color:#1c1c1c}
 .co{position:absolute;left:2px;bottom:1px;font:9px system-ui;color:#222}
 .bar{height:12px;background:#8883;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--y);transition:width .5s}
+@keyframes pop{from{transform:scale(.3)}60%{transform:scale(1.15)}}.pop{animation:pop .5s;font-weight:800}
 @media(min-width:900px){body{padding:16px 24px 24px 224px}header,main{max-width:1100px}header{font-size:22px}nav{top:0;right:auto;width:184px;flex-direction:column;justify-content:flex-start;gap:8px;padding:24px 8px}nav button{flex:none;font-size:18px;text-align:left;padding:14px}nav br{display:none}main:not(:has(#bd)){display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}main>.card:first-child,main>h2{grid-column:1/-1}main:has(#bd){--w:min(640px,calc(100vh - 170px),55vw)}main:has(#bd) .side,main:has(#bd) .pb{float:left;clear:left;width:var(--w);margin-right:24px}main:has(#bd) .card{display:flow-root}#bd{font-size:calc(var(--w) / 10)}}
 </style></head><body>
 <header><span>♞ PawnPath</span><span id="top"></span></header><main id="m"></main><nav id="nv"></nav>
@@ -73,21 +74,28 @@ function force(s,m,n){const t=make(s,m);if(!chk(t,t.w)||chk(t,s.w))return false;
 const forced=(s,n)=>gen(s).some(m=>force(s,m,n)),GC={};
 function gmate(seed,n){const id=seed+'/'+n;if(GC[id])return GC[id];let a=(seed*7919+n*104729)%2147483646+1;const R=k=>(a=a*48271%2147483647)%k;R(2);R(2);for(;;){const b=Array(64).fill(''),put=(p,i)=>{if(!b[i]&&!('Pp'.includes(p)&&(i<8||i>55)))b[i]=p},e=R(8),E=[e,e,56+e,e*8,e*8+7][R(5)];b[E]='k';put('K',R(64));if(!b.includes('K'))continue;for(let i=2+R(2);i--;)put('QRRBNNBP'[R(8)],R(64));for(let i=0;i<6;i++){const j=E+[-9,-8,-7,-1,1,7,8,9,16,-16][R(10)];if(j>=0&&j<64&&Math.abs((j&7)-(E&7))<3)put('pppprbn'[R(7)],j)}for(let i=0;i<4;i++)put('PPPppp'[R(6)],R(64));const s={b,w:true,c:'-',e:-1,h:0};if(chk(s,true)||chk(s,false)||n>1&&forced(s,n-1)||!forced(s,n))continue;return GC[id]=s}}
 function dress(x,sol){const s=fen(x);if(s.b.filter(Boolean).length>10)return s;const mate=sol=='#',k=legal(s).find(m=>mate?mates(s,m,1):uci(m)==sol),F=[k.f,k.t].concat(s.b.flatMap((p,i)=>p&&p!='P'&&p!='p'?[i]:[])).map(i=>i&7),lo=Math.min(...F),hi=Math.max(...F);for(let f=0;f<8;f++){if(!mate&&f>=lo&&f<=hi)continue;for(const[i,p]of[[48+f,'P'],[8+f,'p']]){if(s.b[i])continue;s.b[i]=p;if(chk(s,true)||chk(s,false)||!legal(s).some(m=>uci(m)==uci(k))||mate&&!mates(s,k,1))s.b[i]=''}}return s}
+const TAC=['Knight fork','Pawn fork','Skewer','Free piece'],TC={};
+function motif(s,m){const P=s.b[m.f].toUpperCase(),n=make(s,m),val=i=>n.b[i]=='k'?999:V[n.b[i].toUpperCase()];
+if(P=='N'||P=='P'){const h=new Set(gen({...n,w:true,e:-1}).filter(x=>x.f==m.t&&n.b[x.t]&&val(x.t)>=300).map(x=>x.t));if(h.size>1)return P=='N'?0:1}
+else if('BRQ'.includes(P)&&chk(n,false)){const k=n.b.indexOf('k'),dy=Math.sign((k>>3)-(m.t>>3)),dx=Math.sign((k&7)-(m.t&7));let y=(k>>3)+dy,x=(k&7)+dx;while(y>=0&&y<8&&x>=0&&x<8){const p=n.b[y*8+x];if(p){if(p>='a'&&V[p.toUpperCase()]>=300)return 2;break}y+=dy;x+=dx}}
+return s.b[m.t]&&V[s.b[m.t].toUpperCase()]>=300&&!att(n.b,m.t,false)?3:-1}
+function tactic(seed,type){const id=seed+'t'+type;if(TC[id])return TC[id];let a=(seed*7919+type*104729)%2147483646+1;const R=k=>(a=a*48271%2147483647)%k;R(2);R(2);for(;;){const b=Array(64).fill(''),put=(p,i)=>{if(!b[i]&&!('Pp'.includes(p)&&(i<8||i>55)))b[i]=p};put('k',R(16));put('K',48+R(16));if(!b.includes('k')||!b.includes('K'))continue;put(['N','P','QRB'[R(3)],'NBRQ'[R(4)]][type],type==1?24+R(24):R(64));put(type==3?'nbrq'[R(4)]:'qr'[R(2)],R(40));put('rnbq'[R(4)],R(40));for(let i=0;i<6;i++)put('PPPppp'[R(6)],8+R(48));if(R(2))put('RNB'[R(3)],R(64));
+const s={b,w:true,c:'-',e:-1,h:0};if(chk(s,true)||chk(s,false))continue;const c=legal(s).filter(m=>motif(s,m)==type);if(!c.length)continue;const l=root(s,3,3000,1);if(l[0].v<90000&&l[0].v-ev(s)>=200&&l[0].v-l[1].v>=150&&c.some(m=>uci(m)==uci(l[0].m)))return TC[id]={s,sol:uci(l[0].m)}}}
 const TASKS=[
-['Basics','Move to the centre',START,'e2e4','Move the king pawn two squares.','The pawn takes the centre and frees the bishop and queen.'],
-['Castling','Castle kingside','4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1','e1g1','Move the king two squares towards the rook.','The king gets safe and the rook joins in.'],
-['En passant','Capture in passing','4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1','e5d6','Black just played d7-d5.','Your pawn may capture as if the black pawn had moved only one square.'],
-['Promotion','A new queen','8/P7/8/8/8/6k1/8/6K1 w - - 0 1','a7a8q','Push the a-pawn and choose a queen.','A pawn promotes on the last rank.'],
-['Back rank','Back-rank mate','6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1','#','Black pawns trap the king.','The rook checks on the 8th rank and the king cannot escape.'],
-['Queen mate','The king helps','7k/8/5K2/8/8/8/6Q1/8 w - - 0 1','#','Put the queen next to the king, protected by your king.','The queen covers every escape square.'],
-['Rook mate','Facing kings','7k/8/6K1/8/8/8/8/R7 w - - 0 1','#','Check on the last rank.','Your king covers g7 and h7, the rook covers the rank.'],
-['Smothered mate','The knight smothers','6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1','#','Black’s own pieces are in the way.','The knight jumps to f7 and the king is smothered.'],
-['Knight fork','Royal fork','r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1','d5c7','Find a square that hits both king and rook.','The king must move, then you take the rook.'],
-['Pawn fork','One pawn, two targets','4k3/8/2n1b3/8/2PP4/8/8/4K3 w - - 0 1','d4d5','Push a pawn between knight and bishop.','d5 is protected and attacks two pieces.'],
-['Pin','Lock the knight','4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1','f1b5','Line your bishop up with knight and king.','The knight cannot move because the king would be in check.'],
-['Skewer','Through the king','4q3/8/8/4k3/8/8/8/R5K1 w - - 0 1','a1e1','Check on the e-file.','The king must step aside and the queen behind it falls.'],
-['Discovered attack','Uncover the attack','4q1k1/8/8/8/4B3/8/8/4R1K1 w - - 0 1','e4h7','Move the bishop with check.','The check gives the rook time to take the queen.'],
-['Opposition','Take the opposition','8/4k3/8/8/4K3/8/4P3/8 w - - 0 1','e4e5','Face the black king with one square between.','Black must give way and your king advances.'],
+['Basics','Control the Center',START,'e2e4','Move the king pawn two squares.','The pawn takes the centre and frees the bishop and queen.'],
+['Castling','Castle Your King','4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1','e1g1','Move the king two squares towards the rook.','The king gets safe and the rook joins in.'],
+['En passant','Capture En Passant','4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1','e5d6','Black just played d7-d5.','Your pawn may capture as if the black pawn had moved only one square.'],
+['Promotion','Promote to a Queen','8/P7/8/8/8/6k1/8/6K1 w - - 0 1','a7a8q','Push the a-pawn and choose a queen.','A pawn promotes on the last rank.'],
+['Back rank','Back-Rank Checkmate','6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1','#','Black pawns trap the king.','The rook checks on the 8th rank and the king cannot escape.'],
+['Queen mate','Queen Checkmate','7k/8/5K2/8/8/8/6Q1/8 w - - 0 1','#','Put the queen next to the king, protected by your king.','The queen covers every escape square.'],
+['Rook mate','Rook Checkmate','7k/8/6K1/8/8/8/8/R7 w - - 0 1','#','Check on the last rank.','Your king covers g7 and h7, the rook covers the rank.'],
+['Smothered mate','Smothered Checkmate','6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1','#','Black’s own pieces are in the way.','The knight jumps to f7 and the king is smothered.'],
+['Knight fork','Knight Fork','r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1','d5c7','Find a square that hits both king and rook.','The king must move, then you take the rook.'],
+['Pawn fork','Pawn Fork','4k3/8/2n1b3/8/2PP4/8/8/4K3 w - - 0 1','d4d5','Push a pawn between knight and bishop.','d5 is protected and attacks two pieces.'],
+['Pin','Pin the Knight','4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1','f1b5','Line your bishop up with knight and king.','The knight cannot move because the king would be in check.'],
+['Skewer','Skewer the King','4q3/8/8/4k3/8/8/8/R5K1 w - - 0 1','a1e1','Check on the e-file.','The king must step aside and the queen behind it falls.'],
+['Discovered attack','Discovered Attack','4q1k1/8/8/8/4B3/8/8/4R1K1 w - - 0 1','e4h7','Move the bishop with check.','The check gives the rook time to take the queen.'],
+['Opposition','King Opposition','8/4k3/8/8/4K3/8/4P3/8 w - - 0 1','e4e5','Face the black king with one square between.','Black must give way and your king advances.'],
 ['Italian','Italian Game','r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3','f1c4','Aim the bishop at f7.','Bc4 develops and hits Black’s weakest square.'],
 ['Spanish','Ruy Lopez','r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3','f1b5','Attack the defender of e5.','Bb5 puts pressure on the knight.'],
 ['London','London System','rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq - 0 2','c1f4','Get the dark-squared bishop out before e3.','The bishop is active outside the pawn chain.'],
@@ -100,15 +108,19 @@ function selftest(){const s=fen(START),L=x=>legal(fen(x)).map(uci);return[['Perf
 ['Lesson solutions',TASKS.every(t=>{const p=fen(t[2]);return legal(p).some(m=>t[3]=='#'?mates(p,m,1):uci(m)==t[3])})]]}
 </script>
 <script>
-const $=i=>document.getElementById(i),GL={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'},DEF={r:400,pr:400,xp:0,dxp:0,day:'',streak:0,last:'',hist:[400],w:0,d:0,l:0,delta:0,done:{},fails:{},pz:0,pn:0,g:null,dark:0,col:0,anim:1,dots:1,pts:1,lv:0,elo:400,mateW:0};
+const $=i=>document.getElementById(i),GL={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'},DEF={r:400,pr:400,xp:0,dxp:0,day:'',streak:0,last:'',hist:[400],w:0,d:0,l:0,delta:0,done:{},fails:{},pz:0,pn:0,g:null,dark:0,col:0,anim:1,dots:1,pts:1,lv:0,snd:1,chest:0,prog:0,boost:0,elo:400,mateW:0};
 let S=structuredClone(DEF),tab='home',V_=null,job=0,W=null,note='';
 try{Object.assign(S,JSON.parse(localStorage.ca2||'{}'))}catch(e){note='Saved data could not be read.'}
 const save=()=>{try{localStorage.ca2=JSON.stringify(S)}catch(e){note='Could not save on this device.'}};
 const day=o=>new Date(Date.now()-(o||0)).toDateString(),streak=()=>S.last==day()||S.last==day(864e5)?S.streak:0;
-function xp(n){const d=day();if(S.day!=d){S.day=d;S.dxp=0}S.xp+=n;S.dxp+=n;if(S.last!=d){S.streak=streak()+1;S.last=d}save();head()}
+function xp(n,bonus){const d=day();if(!bonus){if(S.boost>Date.now())n*=2;if(++S.prog>=3){S.prog=0;S.chest++}}if(S.day!=d){S.day=d;S.dxp=0}S.xp+=n;S.dxp+=n;if(S.last!=d){S.streak=streak()+1;S.last=d}save();head()}
 const head=()=>$('top').textContent=`🔥${streak()}  ⭐${S.xp} XP`;
 const btn=(t,f,x='')=>`<button onclick="${f}" ${x}>${t}</button>`,card=h=>`<div class="card">${h}</div>`;
-function theme(){document.body.className=S.dark?'dark':'';const c=[['#eeeed2','#769656'],['#f0d9b5','#b58863'],['#dee3e6','#5f87a6']][S.col];['--l','--d'].forEach((k,i)=>document.documentElement.style.setProperty(k,c[i]))}
+const BC=[['#eeeed2','#769656','Green'],['#f0d9b5','#b58863','Brown'],['#dee3e6','#5f87a6','Blue'],['#efe6f7','#8a62ad','Purple']];
+let AC,loot='';function snd(f){if(!S.snd)return;try{AC=AC||new AudioContext();AC.resume();f.forEach((h,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+i*.09;o.type='triangle';o.frequency.value=h;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.13)})}catch(e){}}
+function openChest(){if(!S.chest)return;S.chest--;if(Math.random()<.25){S.boost=Date.now()+9e5;loot='⚡ Double XP for 15 minutes!';save()}else{const n=[10,15,20,30,50][Math.random()*5|0];loot=`⭐ You got ${n} XP!`;xp(n,1)}snd([523,659,784,1047]);show()}
+const chestCard=()=>card(`<b>🎁 Chests: ${S.chest}</b><br><small>Next chest: ${S.prog}/3 (games, lessons or puzzles)</small><div class="bar"><i style="width:${S.prog*33.3}%"></i></div>`+(S.boost>Date.now()?`⚡ Double XP: ${Math.ceil((S.boost-Date.now())/6e4)} min left<br>`:'')+(loot?`<p class="pop">${loot}</p>`:'')+btn('Open chest','openChest()',S.chest?'':'disabled'));
+function theme(){document.body.className=S.dark?'dark':'';const c=BC[S.col%4];['--l','--d'].forEach((k,i)=>document.documentElement.style.setProperty(k,c[i]))}
 /* bræt */
 function draw(){const el=$('bd');if(!el||!V_)return;const{s,flip,sel,last}=V_,mv=sel!=null?legal(s).filter(m=>m.f==sel):[];let h='';
 for(let k=0;k<64;k++){const i=flip?63-k:k,p=s.b[i],t=mv.find(m=>m.t==i);let c='q'+(((i>>3)+i)%2?' dk':'');
@@ -129,8 +141,8 @@ function stop(){job++;W&&W.terminate();W=null}
 let busy=0;
 function bot(){const g=S.g,s=states().pop();if(!g||g.over||s.w==g.me||busy)return;busy=1;const t=Date.now(),wait=1000+Math.random()*900;status_();
 ask({s,elo:g.elo},m=>setTimeout(()=>{if(S.g!=g||g.over)return;busy=0;move(m);slide(m)},Math.max(0,wait-(Date.now()-t))))}
-function move(m){S.g.m.push(m);const a=states(),r=status(a[a.length-1],a.map(key));if(r){const white=r=='1-0'?1:r=='0-1'?0:.5;finish(S.g.me?white:1-white,r.includes('-')&&r.length==3?'Checkmate':'Draw: '+r)}else{save();if(tab=='play')show()}if(!r)bot()}
-function finish(res,why){const g=S.g;if(g.over)return;stop();busy=0;g.over=(res==1?'You won. ':res?'':'You lost. ')+why;
+function move(m){snd(states().pop().b[m.t]?[180,140]:[330]);S.g.m.push(m);const a=states(),r=status(a[a.length-1],a.map(key));if(r){const white=r=='1-0'?1:r=='0-1'?0:.5;finish(S.g.me?white:1-white,r.includes('-')&&r.length==3?'Checkmate':'Draw: '+r)}else{save();if(tab=='play')show()}if(!r)bot()}
+function finish(res,why){const g=S.g;if(g.over)return;snd(res==1?[523,659,784]:[300,220]);stop();busy=0;g.over=(res==1?'You won. ':res?'':'You lost. ')+why;
 if(g.rated){const E=1/(1+10**((g.elo-S.r)/400)),n=Math.max(100,Math.round(S.r+32*(res-E)));S.delta=n-S.r;S.r=n;S.hist.push(n);res==1?S.w++:res?S.d++:S.l++;g.over+=` Rating ${S.delta>=0?'+':''}${S.delta}.`;if(res==1&&g.elo>=1000)S.mateW=1}
 xp(res==1?30:res?20:10);if(tab=='play')show()}
 function newGame(){const c=$('col').value,elo=Math.min(2000,Math.max(100,+$('elo').value||400));stop();busy=0;S.elo=elo;S.g={me:c=='r'?Math.random()<.5:c=='w',elo,rated:+$('rt').value,m:[],over:'',flip:0};save();show();bot()}
@@ -144,12 +156,12 @@ e.innerHTML=card(`<b>Summary</b><br>${N.map((t,i)=>t+': '+n[i]).join('<br>')}<br
 /* opgaver */
 let T=null;
 function task(kind,n){stop();busy=0;let t;if(kind=='l'){const x=TASKS[n];t={s:dress(x[2],x[3]),title:x[1],cat:x[0],sol:x[3],hint:x[4],why:x[5],n:1}}
-else{const N=kind=='m'?lvN(n):'234'.includes(kind)?+kind:1,s=kind=='m'||N>1?gmate(kind=='m'?n:n+1000,N):puzzle(n+1,kind);t={s,title:kind=='m'?`${n+1}. ${lvName(n)}`:`Mate in ${N}, no. ${n+1}`,cat:'Mate in '+N,sol:'#',hint:'Look at every move that gives check.',why:'The king has no legal moves.',n:N,xp:N*15}}
+else if(kind[0]=='t'){const k=+kind[1],x=tactic(n,k);t={s:x.s,title:`${TAC[k]} ${n+1}`,cat:TAC[k],sol:x.sol,hint:['Look for a knight move that hits two pieces.','Push a pawn that attacks two pieces.','Check the king and win what is behind it.','One enemy piece is not protected.'][k],why:'That wins material.',n:1,xp:20}}else{const N=kind=='m'?lvN(n):'234'.includes(kind)?+kind:1,s=kind=='m'||N>1?gmate(kind=='m'?n:n+1000,N):puzzle(n+1,kind);t={s,title:kind=='m'?`${n+1}. ${lvName(n)}`:`Mate in ${N}, no. ${n+1}`,cat:'Mate in '+N,sol:'#',hint:'Look at every move that gives check.',why:'The king has no legal moves.',n:N,xp:N*15}}
 T={...t,kind,i:n,start:t.s,msg:'',ok:0};show()}
-function solve(m){const ok=T.sol=='#'?(T.kind=='l'?mates:force)(T.s,m,T.n):uci(m)==T.sol;if(!ok){T.msg='❌ Not quite. Try again.';S.fails[T.cat]=(S.fails[T.cat]||0)+1;if(T.kind!='l')S.pr=Math.max(100,S.pr-5);save();show();return}
+function solve(m){const ok=T.sol=='#'?(T.kind=='l'?mates:force)(T.s,m,T.n):uci(m)==T.sol;if(!ok){snd([200,150]);T.msg='❌ Not quite. Try again.';S.fails[T.cat]=(S.fails[T.cat]||0)+1;if(T.kind!='l')S.pr=Math.max(100,S.pr-5);save();show();return}
 T.s=make(T.s,m);V_.s=T.s;const l=legal(T.s);if(T.n>1&&l.length){T.n--;T.msg='Good! Black replies...';V_.last=m;const t=T;show(m);setTimeout(()=>{if(T!=t)return;const y=l.find(y=>T.n<2||!forced(make(T.s,y),T.n-1))||l[0];T.s=make(T.s,y);T.msg=T.n>1?'Check again.':'Now deliver mate.';if(tab=='learn'||tab=='puz'){show(y);slide(y)}},1100);return}
-T.ok=1;T.msg='✅ Correct! '+T.why;const id=T.kind+T.i;if(T.kind=='m')S.lv=Math.max(S.lv,T.i+1);if(!S.done[id]){S.done[id]=1;if(T.kind!='l'){S.pn++;S.pr+=8}xp(T.xp||15)}save();show(m)}
-const lvN=L=>L<20?1+(L/5|0):2+L%3,lvName=L=>['The Hidden','The Clever','The Brave','The Silent','The Royal','The Sneaky','The Wild'][L*3%7]+' '+['Trap','Hunt','Storm','Snare','Duel','Plan'][L%6];
+snd([523,784]);T.ok=1;T.msg='✅ Correct! '+T.why;const id=T.kind+T.i;if(T.kind=='m')S.lv=Math.max(S.lv,T.i+1);if(!S.done[id]){S.done[id]=1;if(T.kind!='l'){S.pn++;S.pr+=8}xp(T.xp||15)}save();show(m)}
+const lvN=L=>L<20?1+(L/5|0):2+L%3,lvName=L=>['Beginner','Skilled','Expert','Master'][lvN(L)-1]+' Checkmate';
 const load=(k,n)=>{$('m').innerHTML=card('Creating a puzzle...');setTimeout(()=>task(k,n),60)};
 function path(){let h='<h2>Mate path</h2>';for(let L=Math.max(0,S.lv-2);L<S.lv+4;L++)h+=`<div style="margin-left:${[0,18,36,18][L%4]}%">`+btn(`${L<S.lv?'✅':L==S.lv?'▶️':'🔒'} ${L+1}. ${lvName(L)}<br><small>Mate in ${lvN(L)}, +${lvN(L)*15} XP</small>`,`load('m',${L})`,(L>S.lv?'disabled ':'')+'style="width:64%;border-radius:30px"')+'</div>';return card(h)+'<h2>Lessons</h2>'}
 /* sider */
@@ -162,21 +174,21 @@ const board='<div class="side"><div id="bd"></div><div id="pro"></div></div>';
 if(tab=='home'){const weak=Object.entries(S.fails).sort((a,b)=>b[1]-a[1])[0],d=S.day==day()?S.dxp:0,n=S.w+S.d+S.l;
 h+=card(grid(stat('Rating',S.r+(n<10?'?':''))+stat('Last change',(S.delta>0?'+':'')+S.delta)+stat('Games',n)+stat('Wins',S.w)+stat('Draws',S.d)+stat('Losses',S.l)+stat('Puzzle rating',S.pr)+stat('Lessons',done('l')+'/'+TASKS.length)+stat('Streak',streak()))+'<small>Local, estimated rating. Not a FIDE rating. ? means provisional.</small>')
 +card(`<b>Daily goal: ${Math.min(d,50)}/50 XP</b><div class="bar"><i style="width:${Math.min(100,d*2)}%"></i></div>Level ${1+(S.xp/100|0)}<div class="bar"><i style="width:${S.xp%100}%"></i></div>`)
-+card(`<b>Your coach</b><br>${weak?'Practise '+weak[0]+': you made the most mistakes here.':'Solve a few puzzles and I will find your weak spots.'}<br>`+btn(weak&&weak[0].startsWith('Mate in')?'Go to puzzles':'Go to lessons',`go('${weak&&weak[0].startsWith('Mate in')?'puz':'learn'}')`)+btn('Play a game',"go('play')"))}
++chestCard()+card(`<b>Your coach</b><br>${weak?'Practise '+weak[0]+': you made the most mistakes here.':'Solve a few puzzles and I will find your weak spots.'}<br>`+btn(weak&&weak[0].startsWith('Mate in')?'Go to puzzles':'Go to lessons',`go('${weak&&weak[0].startsWith('Mate in')?'puz':'learn'}')`)+btn('Play a game',"go('play')"))}
 if(tab=='play'){if(g){const a=states(),s=a[a.length-1];const count=c=>s.b.filter(p=>p==c).length;let mat=0,cap=['',''];for(const k in GL)if(k!='k'){const U=k.toUpperCase(),init={p:8,q:1}[k]||2;mat+=(count(U)-count(k))*{p:1,n:3,b:3,r:5,q:9}[k];cap[0]+=GL[k].repeat(Math.max(0,init-count(k)));cap[1]+=GL[k].repeat(Math.max(0,init-count(U)))}
 h+=`<p>Bot ${g.elo} (estimated), ${g.rated?'rated':'training'} <b id="st"></b></p>`;const bw=!(g.flip^!g.me),bar=w=>S.pts?`<div class="pb" style="min-height:26px;font-size:18px">${w==g.me?'You':'Bot'}: ${cap[w?0:1]} <b>${(w?mat:-mat)>0?'+'+(w?mat:-mat):''}</b></div>`:'';h+=bar(!bw)+board+bar(bw)
 +(g.over?btn('Analyse game','analyseNow()')+btn('New game','S.g=null;save();show()'):btn('Resign','resign(this)')+btn('Offer draw','draw_()'))+(g.rated?'':btn('Undo','undo()',g.m.length?'':'disabled'))+btn('Flip board','S.g.flip^=1;save();show()')
 +card(g.m.map((x,i)=>(i%2?'':`<b>${i/2+1}.</b> `)+uci(x)).join(' ')||'No moves yet')+'<div id="an"></div>';
 V_={s,flip:g.flip^!g.me,sel:null,last:g.m[g.m.length-1],cb:move,lock:()=>g.over||s.w!=g.me}}
 else h+=card(`<h2>New game</h2>Bot strength (estimated ELO)<br><input id="rg" type="range" min="100" max="2000" step="50" value="${S.elo}" oninput="elo.value=this.value" style="width:100%"><input id="elo" type="number" min="100" max="2000" value="${S.elo}" oninput="rg.value=this.value"><br>${[200,400,600,800,1000,1200,1500,1800,2000].map(e=>btn(e,`elo.value=rg.value=${e}`)).join('')}<br><select id="col"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select> <select id="rt"><option value="1">Rated</option><option value="0">Training</option></select><br>`+btn('Start game','newGame()'))}
-if(tab=='learn'||tab=='puz'){if(T&&(tab=='learn')==(T.kind=='l'||T.kind=='m')){h+=card(`<h2>${T.title}</h2>${T.s.w?'White':'Black'} to move. ${T.sol=='#'?'Mate in '+T.n+(T.n>1?'. Give check on every move.':'.'):'Lesson: '+T.cat+'. '+T.hint}`)+board+card(T.msg||'Move a piece.')+btn('Hint','T.msg=T.hint;show()')+btn('Try again',`task('${T.kind}',${T.i})`)+(T.kind!='l'||T.i<TASKS.length-1?btn('Next',`task('${T.kind}',${T.i+1})`,T.ok?'':'disabled'):'')+btn('Back','T=null;show()');
+if(tab=='learn'||tab=='puz'){if(T&&(tab=='learn')==(T.kind=='l'||T.kind=='m')){h+=card(`<h2>${T.title}</h2>${T.s.w?'White':'Black'} to move. ${T.sol=='#'?'Mate in '+T.n+(T.n>1?'. Give check on every move.':'.'):T.cat+'. '+T.hint}`)+board+card(T.msg||'Move a piece.')+btn('Hint','T.msg=T.hint;show()')+btn('Try again',`task('${T.kind}',${T.i})`)+(T.kind!='l'||T.i<TASKS.length-1?btn('Next',`task('${T.kind}',${T.i+1})`,T.ok?'':'disabled'):'')+btn('Back','T=null;show()');
 V_={s:T.s,flip:!T.start.w,sel:null,last,cb:solve,lock:()=>T.ok||T.s.w!=T.start.w}}
 else if(tab=='learn'){const next=TASKS.findIndex((x,i)=>!S.done['l'+i]);h+=path()+btn(free?'Show learning path':'Free learning','free^=1;show()')+TASKS.map((x,i)=>card(`${S.done['l'+i]?'✅':''} <b>${x[1]}</b><br><small>${x[0]}</small><br>`+btn('Start',`task('l',${i})`,free||next<0||i<=next?'':'disabled'))).join('')}
-else h+=card(`<h2>Puzzles</h2>Rating ${S.pr}. Solved: ${done('p')}<br>`+[['QN','Mate in 1: queen'],['RB','Mate in 1: rook and bishop'],['RN','Mate in 1: rook and knight']].map(x=>btn(x[1],`task('${x[0]}',Math.random()*67|0)`)).join('')+[2,3,4].map(N=>btn('Mate in '+N,`load('${N}',Math.random()*999|0)`)).join(''))}
+else h+=card(`<h2>Puzzles</h2>Rating ${S.pr}. Solved: ${done('p')}<br><b>Tactics</b><br>`+TAC.map((x,i)=>btn(x,`load('t${i}',Math.random()*999|0)`)).join('')+`<br><b>Checkmates</b><br>`+[['QN','Mate in 1: queen'],['RB','Mate in 1: rook and bishop'],['RN','Mate in 1: rook and knight']].map(x=>btn(x[1],`task('${x[0]}',Math.random()*67|0)`)).join('')+[2,3,4].map(N=>btn('Mate in '+N,`load('${N}',Math.random()*999|0)`)).join(''))}
 if(tab=='prof'){const a=S.hist.slice(-30),lo=Math.min(...a)-20,hi=Math.max(...a)+20,n=S.w+S.d+S.l;
 h+=card(`<b>Rating over time</b><svg viewBox="0 0 300 100" style="width:100%"><polyline fill="none" stroke="#3f9a0a" stroke-width="3" points="${(a.length<2?[a[0],a[0]]:a).map((v,i,l)=>i*300/(l.length-1)+','+(100-(v-lo)/(hi-lo)*100)).join(' ')}"/></svg>Win rate: ${n?Math.round(S.w/n*100):0}%`)
 +card('<b>Badges</b><br>'+[['First win',S.w],['10 lessons',done('l')>=10],['50 puzzles',S.pn>=50],['7-day streak',streak()>=7],['Beat a 1000 bot',S.mateW]].map(b=>(b[1]?'🏆 ':'🔒 ')+b[0]).join('<br>'))
-+card('<b>Settings</b><br>'+btn(S.dark?'Light theme':'Dark theme','S.dark^=1;save();show()')+btn('Board colour','S.col=(S.col+1)%3;save();show()')+btn('Animations: '+(S.anim?'on':'off'),'S.anim^=1;save();show()')+btn('Legal moves: '+(S.dots?'shown':'hidden'),'S.dots^=1;save();show()')+btn('Material points: '+(S.pts?'on':'off'),'S.pts^=1;save();show()')+btn('Reset data','wipe(this)')+btn('Run self-test',"test.textContent='Testing...';setTimeout(()=>test.innerHTML=selftest().map(t=>(t[1]?'✅ ':'❌ ')+t[0]).join('<br>'),50)")+'<div id="test"></div>')}
++card('<b>Settings</b><br>'+btn(S.dark?'Light theme':'Dark theme','S.dark^=1;save();show()')+btn('Board: '+BC[S.col%4][2]+' '+BC[S.col%4].slice(0,2).map(c=>`<span style="display:inline-block;width:14px;height:14px;background:${c}"></span>`).join(''),'S.col=(S.col+1)%4;save();show()')+btn('Sound: '+(S.snd?'on':'off'),'S.snd^=1;save();show();snd([660])')+btn('Animations: '+(S.anim?'on':'off'),'S.anim^=1;save();show()')+btn('Legal moves: '+(S.dots?'shown':'hidden'),'S.dots^=1;save();show()')+btn('Material points: '+(S.pts?'on':'off'),'S.pts^=1;save();show()')+btn('Reset data','wipe(this)')+btn('Run self-test',"test.textContent='Testing...';setTimeout(()=>test.innerHTML=selftest().map(t=>(t[1]?'✅ ':'❌ ')+t[0]).join('<br>'),50)")+'<div id="test"></div>')}
 m.innerHTML=h;draw();if(tab=='play'&&g)status_()}
 function go(t){tab=t;T=null;show();scrollTo(0,0)}
 
